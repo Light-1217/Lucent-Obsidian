@@ -25,7 +25,10 @@ jobs:
           if (-not (Test-Path "C:\Program Files (x86)\NSIS\makensis.exe")) { choco install nsis -y --no-progress }
       - name: Installer
         shell: powershell
-        run: ./scripts/build-release.ps1 -MakeNsis "C:\Program Files (x86)\NSIS\makensis.exe"
+        # The cache can bring back an older version's installer, which the upgrade tests would then pick.
+        run: |
+          Remove-Item -Recurse -Force C:/BuildCache/lucent-optimized/dist/bundle -ErrorAction Ignore
+          ./scripts/build-release.ps1 -MakeNsis "C:\Program Files (x86)\NSIS\makensis.exe"
       - uses: actions/upload-artifact@v4
         with:
           name: installer

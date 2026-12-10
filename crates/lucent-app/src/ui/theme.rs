@@ -197,6 +197,25 @@ pub fn theme(id: &str, accent: &str) -> Theme {
         "rose" => matte(id, "#532B32", false),
         "orange" => matte(id, "#8E4115", false),
         "cerulean" => matte(id, "#1D445B", false),
+        // The themes from before the stones (Lucent 2.x), in the tones of their own Start capsules.
+        "old-beige" => Theme {
+            border: rgba(60, 40, 20, 0.09),
+            card: oklch(0.886, 0.017, 70.0, 1.0),
+            card_hover: oklch(0.855, 0.02, 70.0, 1.0),
+            text: rgba(0x1d, 0x18, 0x13, 1.0),
+            muted: rgba(70, 55, 40, 0.72),
+            faint: rgba(70, 55, 40, 0.42),
+            track: rgba(60, 40, 20, 0.09),
+            ..matte(id, "#F0EBE4", true)
+        },
+        "old-obsidian" => matte(id, "#101010", false),
+        "old-cobalt" => matte(id, "#18368C", false),
+        "old-purple" => matte(id, "#421569", false),
+        "old-teal" => matte(id, "#0B635B", false),
+        "old-frost" => matte(id, "#E7E7E7", true),
+        "old-rose" => matte(id, "#B93F61", true),
+        "old-orange" => matte(id, "#D05819", true),
+        "old-cerulean" => matte(id, "#00769B", false),
         "black" => Theme {
             id: id.into(),
             body: Body::Pure,

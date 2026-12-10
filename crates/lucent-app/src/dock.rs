@@ -1694,7 +1694,7 @@ impl Dock {
             }
             return;
         }
-        if t.icon_theme || glass {
+        if glass || (t.icon_theme && widgets::brand::stone_image(&t.id).is_some()) {
             let face = |q: Quad| q.radius(radius).opacity(a);
             p.quad(face(Quad::new(r[0], r[1], r[2], r[3], [0.0; 4]).media(0.0, stone_uv(r[2] / r[3].max(1.0)))));
             // The polished face: a soft box's reflection cut along the diagonal, and a bevel lit from the top left.

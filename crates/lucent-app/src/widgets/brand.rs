@@ -223,6 +223,15 @@ pub fn capsule_png(theme: &str) -> Option<&'static [u8]> {
         "rose" => png!("rose"),
         "orange" => png!("orange"),
         "cerulean" => png!("cerulean"),
+        "old-beige" => png!("old-beige"),
+        "old-obsidian" => png!("old-obsidian"),
+        "old-cobalt" => png!("old-cobalt"),
+        "old-purple" => png!("old-purple"),
+        "old-teal" => png!("old-teal"),
+        "old-frost" => png!("old-frost"),
+        "old-rose" => png!("old-rose"),
+        "old-orange" => png!("old-orange"),
+        "old-cerulean" => png!("old-cerulean"),
         // The glass button: the neutral capsule over the see-through tile, whose rim is a picture of its own.
         "black" | "liquid-glass" => png!("obsidian"),
         "glass-rim-0" => include_bytes!("../../assets/capsules/glass-rim-0.png"),
@@ -234,7 +243,7 @@ pub fn capsule_png(theme: &str) -> Option<&'static [u8]> {
     })
 }
 
-/// The obsidian of an app-icon theme (`assets/stones/<id>.jpg`, one long slab): the Start button's tile.
+/// The obsidian of an app-icon theme (`assets/stones/<id>.jpg`, one long slab): the Start button's tile. None for the old themes: a plain tile.
 pub fn stone_image(theme: &str) -> Option<&'static [u8]> {
     macro_rules! jpg {
         ($id:literal) => {

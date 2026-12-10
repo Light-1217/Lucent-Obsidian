@@ -440,6 +440,8 @@ fn lang_name(code: &str) -> &'static str {
 }
 
 const THEMES: [&str; 13] = ["liquid-glass", "matte-glass", "beige", "obsidian", "cobalt", "purple", "teal", "frost", "rose", "orange", "cerulean", "black", "transparent"];
+/// The colours from before the stones, named like the new ones.
+const OLD_THEMES: [&str; 9] = ["old-beige", "old-obsidian", "old-cobalt", "old-purple", "old-teal", "old-frost", "old-rose", "old-orange", "old-cerulean"];
 const TINTS: [&str; 8] = ["clear", "azure", "violet", "mint", "smoke", "rose", "amber", "ocean"];
 /// shortcut: a few system accent swatches instead of the WebView's free colour input; a custom colour saved by the
 /// Tauri app is kept (no swatch selected) until one is picked.
@@ -814,6 +816,17 @@ fn build() -> Table {
                 let c = theme::theme(v, "#0A84FF").surface;
                 [c[0], c[1], c[2], 1.0]
             }),
+        },
+    );
+    b.row(
+        K("settings.oldThemes"),
+        Some("settings.oldThemesHint"),
+        Ctl::Seg {
+            values: &OLD_THEMES,
+            get: |s| s.theme.clone(),
+            set: |s, v| s.theme = v.into(),
+            name: |l, v| dk(l, &format!("theme.{}.name", v.trim_start_matches("old-")), v),
+            dot: Some(|v| theme::theme(v, "#0A84FF").surface),
         },
     );
     b.row(K("settings.frost"), Some("settings.frostHint"), Ctl::Slider { get: |s| s.glass_frost_level, set: |s, v| s.glass_frost_level = v, min: 0.0, max: 1.0, step: 0.05, fmt: pct });
@@ -2528,6 +2541,15 @@ impl State {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn old_themes_have_their_own_colour_and_start_button() {
+        for id in OLD_THEMES {
+            let (old, new) = (theme::theme(id, "#0A84FF"), theme::theme(id.trim_start_matches("old-"), "#0A84FF"));
+            assert!(old.id == id && old.icon_theme && old.surface != new.surface, "{id}");
+            assert!(crate::widgets::brand::capsule_png(id).and_then(crate::ui::icons::icon_mips).is_some() && crate::widgets::brand::stone_image(id).is_none(), "{id}");
+        }
+    }
 
     fn has(key: &str) -> bool {
         ui_dyn(Lang::En, key).is_some()

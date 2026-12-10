@@ -125,6 +125,8 @@ pub const NATIVE: &[(&str, &str, &str)] = &[
     ("flyout.openSettings", "More settings", "Plus de paramètres"),
     ("settings.showLyrics", "Show lyrics", "Afficher les paroles"),
     ("settings.showLyricsHint", "The floating player shows the current line of the song. Sends the artist and title to lrclib.net.", "Le lecteur flottant affiche la ligne en cours de la chanson. Envoie l'artiste et le titre à lrclib.net."),
+    ("settings.oldThemes", "Old themes", "Anciens thèmes"),
+    ("settings.oldThemesHint", "The brighter colors and Start button from before Lucent Obsidian.", "Les couleurs plus vives et le bouton Démarrer d'avant Lucent Obsidian."),
     ("settings.dwellReveal", "Come back as soon as the cursor touches the edge", "Revenir dès que le curseur touche le bord"),
     ("settings.music", "Music", "Musique"),
     ("settings.soundWave", "Bubble that beats with the music", "Bulle qui bat avec la musique"),
