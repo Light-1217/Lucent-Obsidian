@@ -208,6 +208,11 @@ pub fn apply(mode: TaskbarMode) {
     }
     match mode {
         TaskbarMode::Native => {
+            // A switch in Settings: the desktop icons stay in place, as on a quit. `restore` alone would move them.
+            if MODIFIED.load(Ordering::SeqCst) {
+                show_all();
+                change_state(ORIGINAL_STATE.load(Ordering::SeqCst), false);
+            }
             restore();
             CURRENT_MODE.store(0, Ordering::SeqCst);
         }

@@ -197,6 +197,18 @@ impl TaskbarGuard {
         }
     }
 
+    /// Settings changed the mode: switched in place. Dropping this guard would latch `quitting` (nothing could hide the
+    /// taskbar again), and arming a new one would start one more guardian process.
+    pub fn set_mode(&mut self, mode: &str) {
+        self.mode = TaskbarMode::parse(mode);
+        if self.mode == TaskbarMode::Native {
+            // `restore` unregisters the reserved space: forgotten here too, or the next mode never asks for it again.
+            appbar::set_bands(Vec::new());
+        }
+        self.applied = false;
+        self.apply();
+    }
+
     /// The mode was applied, « native » (which hides nothing) included.
     pub fn applied(&self) -> bool {
         self.applied
@@ -234,5 +246,34 @@ impl Drop for TaskbarGuard {
         taskbar::restore_for_exit();
         HIDING.store(false, std::sync::atomic::Ordering::SeqCst);
         exit_log("lucent-obsidian: taskbar restored");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use windows::Win32::UI::WindowsAndMessaging::IsWindowVisible;
+
+    /// What is on screen a moment after a switch: Explorer re-shows the tray as it changes state, and the app's 500 ms
+    /// watcher (`enforce`) hides it again.
+    fn visible_once_settled(guard: &TaskbarGuard) -> bool {
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        guard.enforce();
+        taskbar::find_taskbars().iter().any(|&h| unsafe { IsWindowVisible(h) }.as_bool())
+    }
+
+    /// Live: hides this PC's taskbar for a moment, then gives it back.
+    #[test]
+    #[ignore]
+    fn live_every_mode_still_applies_after_earlier_switches() {
+        taskbar::init();
+        let mut guard = TaskbarGuard { mode: TaskbarMode::Native, applied: false };
+        guard.apply();
+        for round in 1..=2 {
+            guard.set_mode("completely_hidden");
+            assert!(!visible_once_settled(&guard), "round {round}: the taskbar did not hide");
+            guard.set_mode("native");
+            assert!(visible_once_settled(&guard), "round {round}: the taskbar did not come back");
+        }
     }
 }

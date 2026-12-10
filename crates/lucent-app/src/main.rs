@@ -2511,13 +2511,11 @@ impl App {
             genie::set_style(&new.window_animation_style, &new.window_animation_speed);
             genie::set_title_bar_hook(new.macos_window_animation);
         }
-        // Only while this run manages the taskbar (`--hide-taskbar`): given back, then taken in the new mode.
-        if new.taskbar_mode != old.taskbar_mode && self.taskbar.is_some() {
-            self.taskbar = None;
-            self.taskbar = shell::TaskbarGuard::arm(&new.taskbar_mode);
-            if let Some(t) = &mut self.taskbar {
-                t.apply();
-            }
+        // Only while this run manages the taskbar (`--hide-taskbar`).
+        if new.taskbar_mode != old.taskbar_mode
+            && let Some(t) = &mut self.taskbar
+        {
+            t.set_mode(&new.taskbar_mode);
             if let Err(e) = self.sync_bars(event_loop) {
                 self.error = Some(e);
                 return self.quit(event_loop, concat!("main.rs:", line!()));
@@ -3679,7 +3677,7 @@ fn main() {
     let db = match Db::open() {
         Ok(db) => db,
         Err(e) => {
-            eprintln!("lucent-obsidian: {e} (lucent.db)");
+            show_fatal(&format!("{e} (lucent.db)"));
             std::process::exit(1);
         }
     };
@@ -3829,9 +3827,19 @@ fn main() {
     }
     drop(instance);
     if let Some(err) = error {
-        eprintln!("lucent-obsidian: {err}");
+        show_fatal(&err);
         std::process::exit(1);
     }
+}
+
+/// Why Lucent cannot start or go on, in a message box: the release build has no console, so it would just vanish.
+fn show_fatal(err: &str) {
+    use windows::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_OK, MessageBoxW};
+    use windows::core::{HSTRING, w};
+    eprintln!("lucent-obsidian: {err}");
+    lucent_core::win32::exit_log(&format!("lucent-obsidian: fatal: {err}"));
+    let text = HSTRING::from(format!("Lucent Obsidian could not run.\n\n{err}"));
+    unsafe { MessageBoxW(None, &text, w!("Lucent Obsidian"), MB_OK | MB_ICONERROR) };
 }
 
 #[cfg(test)]

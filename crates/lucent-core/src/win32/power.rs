@@ -43,6 +43,22 @@ fn dry_run() -> bool {
     std::env::var("LUCENT_POWER_DRY_RUN").is_ok_and(|v| v == "1")
 }
 
+/// `SetSuspendState` needs the shutdown privilege, which a user's token holds but starts with switched off.
+fn enable_shutdown_privilege() -> windows::core::Result<()> {
+    use windows::Win32::Foundation::{CloseHandle, HANDLE};
+    use windows::Win32::Security::{AdjustTokenPrivileges, LUID_AND_ATTRIBUTES, LookupPrivilegeValueW, SE_PRIVILEGE_ENABLED, SE_SHUTDOWN_NAME, TOKEN_ADJUST_PRIVILEGES, TOKEN_PRIVILEGES};
+    use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+    unsafe {
+        let mut token = HANDLE::default();
+        OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES, &mut token)?;
+        let mut wanted = TOKEN_PRIVILEGES { PrivilegeCount: 1, Privileges: [LUID_AND_ATTRIBUTES { Attributes: SE_PRIVILEGE_ENABLED, ..Default::default() }] };
+        let done = LookupPrivilegeValueW(None, SE_SHUTDOWN_NAME, &mut wanted.Privileges[0].Luid)
+            .and_then(|()| AdjustTokenPrivileges(token, false, Some(&wanted), 0, None, None));
+        let _ = CloseHandle(token);
+        done
+    }
+}
+
 pub fn run(action: PowerAction) -> Result<(), String> {
     if dry_run() {
         super::exit_log(&format!("power action (dry run): {action:?}"));
@@ -61,6 +77,7 @@ pub fn run(action: PowerAction) -> Result<(), String> {
             PowerAction::Lock => LockWorkStation().map_err(|e| e.to_string()),
             // Sleep (not hibernate), wake events allowed.
             _ => {
+                enable_shutdown_privilege().map_err(|e| format!("shutdown privilege: {e}"))?;
                 if SetSuspendState(false, false, false) {
                     Ok(())
                 } else {
@@ -85,6 +102,24 @@ mod tests {
         assert_eq!(PowerAction::Shutdown.shutdown_args(), Some(["/s", "/t", "0"]));
         assert_eq!(PowerAction::Lock.shutdown_args(), None);
         assert_eq!(PowerAction::Sleep.shutdown_args(), None);
+    }
+
+    #[test]
+    fn sleep_can_switch_the_shutdown_privilege_on() {
+        use windows::Win32::Foundation::{CloseHandle, HANDLE};
+        use windows::Win32::Security::{LUID_AND_ATTRIBUTES, LookupPrivilegeValueW, PRIVILEGE_SET, PrivilegeCheck, SE_SHUTDOWN_NAME, TOKEN_QUERY};
+        use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+        super::enable_shutdown_privilege().unwrap();
+        let mut on = windows::core::BOOL(0);
+        unsafe {
+            let mut token = HANDLE::default();
+            OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token).unwrap();
+            let mut set = PRIVILEGE_SET { PrivilegeCount: 1, Control: 1, Privilege: [LUID_AND_ATTRIBUTES::default()] };
+            LookupPrivilegeValueW(None, SE_SHUTDOWN_NAME, &mut set.Privilege[0].Luid).unwrap();
+            PrivilegeCheck(token, &mut set, &mut on).unwrap();
+            let _ = CloseHandle(token);
+        }
+        assert!(on.as_bool(), "the shutdown privilege is still off");
     }
 }
 
