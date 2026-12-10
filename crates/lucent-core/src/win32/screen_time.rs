@@ -83,11 +83,14 @@ pub fn start(app: HostRef) {
             let mut last_flush = Instant::now();
             let mut last_prune = Instant::now() - Duration::from_secs(3600);
 
+            let mut idle_pause = false;
             loop {
-                std::thread::sleep(Duration::from_secs(1));
+                // Nothing is counted while the user is away: look every 4 s instead of every second until they are back.
+                std::thread::sleep(Duration::from_secs(if idle_pause { 4 } else { 1 }));
 
                 let fg = unsafe { GetForegroundWindow() };
-                if !fg.is_invalid() && idle_ms() < IDLE_CUTOFF_MS {
+                idle_pause = idle_ms() >= IDLE_CUTOFF_MS;
+                if !fg.is_invalid() && !idle_pause {
                     let pid = window_pid(fg);
                     if let Some(exe) = process_image_path(pid) {
                         let label = app_label(&exe);

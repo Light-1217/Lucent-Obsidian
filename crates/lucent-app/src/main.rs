@@ -96,10 +96,19 @@ const LUM_TAU: f32 = 0.35;
 const WAVE_REACH: f32 = 70.0;
 const POLL_NEAR: Duration = Duration::from_millis(8);
 const POLL_FAR: Duration = Duration::from_millis(100);
+/// Cursor poll once the pointer has not moved for `STILL_AFTER`: a resting cursor needs half as many wake-ups, and the
+/// first move is noticed at most this late.
+const POLL_STILL: Duration = Duration::from_millis(200);
+const STILL_AFTER: Duration = Duration::from_secs(3);
 /// How close (physical px) the cursor must come to the window for fast polling.
 const NEAR_PX: i32 = 48;
 /// App list refresh (the Tauri dock polls every 1.5 s, plus a refresh after each foreground change it hears of).
 const APPS_POLL: Duration = Duration::from_millis(1000);
+/// App list refresh while no dock is on screen (fullscreen app, game mode, auto-hidden): nobody reads it, and the first
+/// poll after the dock returns is made at once (`APPS_QUIET` cleared, then a wake).
+const APPS_POLL_QUIET: Duration = Duration::from_secs(5);
+/// Set from the watcher's tick: no dock is visible, so the apps thread may sleep longer.
+static APPS_QUIET: AtomicBool = AtomicBool::new(false);
 /// The Start picture is decoded at most this tall (px): crisp on a 58 px bar at 200 %.
 const MEDIA_MAX_H: u32 = 128;
 /// Room the widget drop may travel above / below the capsule (CSS px; inside the window's `TOP` band).
@@ -281,9 +290,14 @@ fn start_cursor_thread(index: usize, proxy: EventLoopProxy<UserEvent>, shared: A
     let _ = std::thread::Builder::new().name(format!("lucent-cursor-{index}")).spawn(move || {
         let mut last = (i32::MIN, i32::MIN);
         let (mut was_near, mut was_down, mut was_esc) = (false, true, true);
+        let (mut prev, mut still_since) = (None, Instant::now());
         while !shared.gone.load(Ordering::Relaxed) {
             let r = shared.window();
             let p = overlay::cursor();
+            if p != prev {
+                prev = p;
+                still_since = Instant::now();
+            }
             let is_near = p.is_some_and(|p| r.right > r.left && p.0 >= r.left - NEAR_PX && p.0 < r.right + NEAR_PX && p.1 >= r.top - NEAR_PX && p.1 < r.bottom + NEAR_PX);
             if let Some(p) = p {
                 if p != last && (is_near || was_near) {
@@ -301,7 +315,8 @@ fn start_cursor_thread(index: usize, proxy: EventLoopProxy<UserEvent>, shared: A
                 let _ = proxy.send_event(UserEvent::Dismiss(index));
             }
             (was_down, was_esc) = (down, esc);
-            std::thread::sleep(if is_near || menu { POLL_NEAR } else { POLL_FAR });
+            let far = if still_since.elapsed() >= STILL_AFTER && !down { POLL_STILL } else { POLL_FAR };
+            std::thread::sleep(if is_near || menu { POLL_NEAR } else { far });
         }
     });
 }
@@ -322,7 +337,7 @@ fn start_apps_thread(proxy: EventLoopProxy<UserEvent>, wake: Receiver<()>) {
                     return;
                 }
             }
-            match wake.recv_timeout(APPS_POLL) {
+            match wake.recv_timeout(if APPS_QUIET.load(Ordering::Relaxed) { APPS_POLL_QUIET } else { APPS_POLL }) {
                 Err(RecvTimeoutError::Disconnected) => return,
                 // Woken by an action: give the window a moment to change state.
                 Ok(()) => std::thread::sleep(Duration::from_millis(150)),
@@ -1794,6 +1809,19 @@ impl App {
             watch::Event::Tick => {
                 if let Some(t) = &self.taskbar {
                     t.enforce();
+                }
+                // No dock on screen: the apps thread polls slowly; when one comes back it refreshes at once.
+                let quiet = self.gaming.is_some() || !self.bars.iter().any(Bar::visible);
+                if APPS_QUIET.swap(quiet, Ordering::Relaxed) && !quiet {
+                    let _ = self.wake.send(());
+                }
+                // Once, 30 s after start: hand back the pages only start-up needed (shader compile, icon decode, first
+                // layout). Task Manager shows the real resting size; what is used again is paged back in on demand.
+                static BOOT: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+                static BOOT_TRIMMED: AtomicBool = AtomicBool::new(false);
+                if !BOOT_TRIMMED.load(Ordering::Relaxed) && BOOT.get_or_init(Instant::now).elapsed() >= Duration::from_secs(30) {
+                    BOOT_TRIMMED.store(true, Ordering::Relaxed);
+                    lucent_core::win32::working_set::trim_own_working_set();
                 }
                 if self.gaming.is_some_and(|due| Instant::now() >= due) {
                     self.gaming = Some(Instant::now() + Duration::from_secs(20));

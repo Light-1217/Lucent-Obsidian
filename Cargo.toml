@@ -32,3 +32,5 @@ strip = true
 [profile.dist]
 inherits = "release"
 opt-level = "z"
+# Whole-program LTO across every crate (wgpu, tokio, reqwest...): a smaller exe, which is also less to page in at start.
+lto = "fat"

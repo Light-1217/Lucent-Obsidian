@@ -1,4 +1,4 @@
-# Lucent Obsidian release: the size-optimized exe (profile `dist`: opt-level "z", thin LTO, stripped), its NSIS
+# Lucent Obsidian release: the size-optimized exe (profile `dist`: opt-level "z", full LTO, stripped), its NSIS
 # installer LucentObsidian_<version>_x64-setup.exe and the installer's SHA-256.
 #
 #   powershell -ExecutionPolicy Bypass -File lucent-optimized\scripts\build-release.ps1
